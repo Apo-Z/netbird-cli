@@ -138,6 +138,7 @@ var infoCmd = &cobra.Command{
 			"url":            c.URL,
 			"edition":        edition,
 			"edition_source": editionSource,
+			"auth":           authSource,
 		}
 		if v, err := c.GetInstanceVersion(); err == nil {
 			info["management_version"] = v.ManagementCurrentVersion
@@ -157,6 +158,7 @@ var infoCmd = &cobra.Command{
 		label := map[string]string{editionCloud: "NetBird Cloud", editionSelfHosted: "self-hosted"}[edition]
 		fmt.Printf("URL        : %s\n", c.URL)
 		fmt.Printf("Edition    : %s  (%s)\n", bold(label), editionSource)
+		fmt.Printf("Auth       : %s\n", authSource)
 		if v, ok := info["management_version"]; ok {
 			line := fmt.Sprintf("Management : %v", v)
 			if u, ok := info["management_update"]; ok {

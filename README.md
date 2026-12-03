@@ -21,7 +21,7 @@ A `kubectl`-style CLI to manage a [Netbird](https://netbird.io) instance via the
 ## Prerequisites
 
 - [Go](https://go.dev) 1.26+
-- A Netbird API token (dashboard → Users → your user → Access Tokens)
+- A NetBird account (`netbird login`, self-hosted) or an API token (dashboard → Users → your user → Access Tokens)
 
 ## Installation
 
@@ -54,12 +54,35 @@ The binary is stripped (`-ldflags="-s -w"`) and relies only on the Go standard l
 
 ## Configuration
 
+### Log in with your account (OAuth)
+
+```bash
+netbird login --url https://netbird.example.com   # first time; creates the config file if missing
+netbird login                                     # uses the configured URL
+netbird login --device                            # log in from another device (default over SSH)
+netbird logout
+```
+
+No API token needed: the session is stored per server in `~/.config/netbird-cli/credentials.json` (mode 0600) and refreshed automatically. `netbird logout` deletes it locally; it does not revoke it at the identity provider.
+
+Self-hosted servers with the embedded identity provider work without options. With an external one, pass a public client that allows the redirect URI `http://localhost:53000/` or the device code flow:
+
+```bash
+netbird login --issuer https://sso.example.com/realms/netbird --client-id netbird-client --audience netbird-client
+```
+
+`--scopes` and `--use-id-token` cover providers that need them. These settings are remembered for the next `netbird login`, until `netbird logout`. NetBird Cloud does not publish an OAuth client for this CLI, so use an API token there unless you have your own issuer and client ID.
+
+Credentials are used in this order: `NETBIRD_CLI_TOKEN`, login session, `token` in the config file. `netbird info` shows which one is active.
+
+### Config file
+
 YAML config file expected at `~/.config/netbird-cli/config.yaml`:
 
 ```yaml
 auth:
   url: https://api.netbird.io       # or your instance URL (without /api)
-  token: <your-api-token>
+  token: <your-api-token>           # not needed after "netbird login"
 ```
 
 Environment variables (override the file): `NETBIRD_CLI_URL`, `NETBIRD_CLI_TOKEN`, `NETBIRD_CLI_CONFIG_FILE`, `NETBIRD_CLI_EDITION`.
@@ -94,6 +117,7 @@ netbird apply -f <file.yaml>         # declarative config
 netbird generate <resource|all>      # generate a template
 
 # Special verbs
+netbird login|logout                 # OAuth login instead of an API token
 netbird approve user <name>          # approve a pending user
 netbird block user <name>            # block a user
 netbird unblock user <name>          # unblock a user

@@ -21,7 +21,7 @@ CI: `.github/workflows/release.yml` runs only on tag push, cross-compiles linux/
 
 ### Behavior worth knowing before editing
 
-- `main.go` loads the config and builds the global client `c` **before** cobra runs. Every subcommand (including `completion`, `generate` and `--help`) exits early when the URL or token is missing, so set `NETBIRD_CLI_URL`/`NETBIRD_CLI_TOKEN` (any non-empty values work for commands that make no API calls).
+- `main.go` loads the config and builds the global client `c` **before** cobra runs. Every subcommand (including `completion`, `generate` and `--help`) except `login` and `logout` (`needsNoAuth` in `login.go`; the global `c` is nil there) exits early when the URL or credentials (token or login session) are missing, so set `NETBIRD_CLI_URL`/`NETBIRD_CLI_TOKEN` (any non-empty values work for commands that make no API calls).
 - `exitErr(msg, err)` in `root.go` only prints to stderr. It does **not** exit, so callers must `return` right after it. Follow that pattern.
 - `apply` handles only `groups`, `users`, `peers`, `policies`, `setupkeys`, `accounts` and the Agent Network lists `agentproviders`, `guardrails`, `agentpolicies`, `budgetrules` (the `spec` struct in `apply.go`). Groups are applied first, and agent providers/guardrails before agent policies, so later resources can reference earlier ones by name. It matches existing resources by name and updates them, otherwise it creates them.
 - Table column widths are computed on `stripANSI` output (`cmd/cli/color.go`), so colored cells keep columns aligned.

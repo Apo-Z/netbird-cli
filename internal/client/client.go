@@ -13,29 +13,40 @@ import (
 
 type Client struct {
 	*http.Client
-	URL   string
-	Token string
+	URL string
+
+	// auth returns the Authorization header value; called on every request.
+	auth func() (string, error)
 
 	mu        sync.RWMutex
 	nameCache map[string]string
 	idToName  map[string]string
 }
 
-func NewNetbirdClient(apiURL, token string) (*Client, error) {
-	apiURL = strings.TrimRight(apiURL, "/")
-	apiURL = strings.TrimSuffix(apiURL, "/api")
+// NormalizeURL strips the trailing "/" and "/api" of an API URL.
+func NormalizeURL(apiURL string) string {
+	return strings.TrimSuffix(strings.TrimRight(apiURL, "/"), "/api")
+}
 
-	if apiURL == "" {
-		return nil, fmt.Errorf("API URL is not configured")
-	}
+// NewNetbirdClient returns a client authenticated with an API token.
+func NewNetbirdClient(apiURL, token string) (*Client, error) {
 	if token == "" {
 		return nil, fmt.Errorf("API token is not configured")
+	}
+	return NewNetbirdClientWithAuth(apiURL, func() (string, error) { return "Token " + token, nil })
+}
+
+// NewNetbirdClientWithAuth returns a client that gets its Authorization header from auth.
+func NewNetbirdClientWithAuth(apiURL string, auth func() (string, error)) (*Client, error) {
+	apiURL = NormalizeURL(apiURL)
+	if apiURL == "" {
+		return nil, fmt.Errorf("API URL is not configured")
 	}
 
 	client := &Client{
 		Client:    &http.Client{},
 		URL:       apiURL,
-		Token:     token,
+		auth:      auth,
 		nameCache: make(map[string]string),
 		idToName:  make(map[string]string),
 	}
@@ -51,8 +62,12 @@ func (c *Client) doRequest(method, path string, body io.Reader) (*http.Response,
 		return nil, fmt.Errorf("error request %s %s : %w", method, path, err)
 	}
 
+	authorization, err := c.auth()
+	if err != nil {
+		return nil, err
+	}
 	req.Header.Add("Accept", "application/json")
-	req.Header.Add("Authorization", fmt.Sprintf("Token %s", c.Token))
+	req.Header.Add("Authorization", authorization)
 	if body != nil {
 		req.Header.Add("Content-Type", "application/json")
 	}

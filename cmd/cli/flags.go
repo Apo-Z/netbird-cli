@@ -142,3 +142,15 @@ var (
 	configFlag  map[string]string
 	headersFlag map[string]string
 )
+
+// login / logout
+var (
+	loginURLFlag        string
+	loginDeviceFlag     bool
+	loginNoBrowserFlag  bool
+	loginIssuerFlag     string
+	loginClientIDFlag   string
+	loginAudienceFlag   string
+	loginScopesFlag     string
+	loginUseIDTokenFlag bool
+)

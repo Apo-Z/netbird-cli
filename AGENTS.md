@@ -27,6 +27,7 @@ cmd/cli/completion.go — autocompletion helpers that fetch names from the API
 cmd/cli/format.go     — output formatting (table / key-value / JSON / YAML)
 cmd/cli/editor.go     — interactive YAML editor for `edit` and `create --edit`
 cmd/cli/apply.go      — declarative config (`apply -f <file.yaml>`)
+cmd/cli/login.go      — `login` / `logout` (OAuth), credentials file, choice of credentials (`newClient`)
 cmd/cli/generate.go   — YAML template generation (`generate user`, `generate group`, ...)
 cmd/cli/describe.go   — detailed resource view with cross-referencing
 cmd/cli/color.go      — ANSI color helpers (colorBool, colorStatus, colorState, colorDecision)
@@ -35,7 +36,7 @@ cmd/cli/reverseproxy.go — reverse proxy domains (+ validate verb), proxy token
 cmd/cli/msp.go        — MSP tenants (get/create/edit + `msp` subcommands) and `billing` subcommands
 cmd/cli/agentnetwork.go — Agent Network (AI agent gateway): providers, agent policies, guardrails, budget rules, settings, gateway, catalog, model discovery, usage, consumption, `events agent`, describe; apply support lives in apply.go
 cmd/cli/*.go          — one file per resource (users.go, groups.go, peers.go, policies.go, networks.go, setupkeys.go, posturechecks.go, routes.go, dns.go, dnszones.go, accounts.go, events.go, services.go, geolocations.go, jobs.go, idp.go, instance.go)
-internal/client/      — Netbird API client (Token auth, header `Authorization: Token <token>`)
+internal/client/      — Netbird API client (header `Authorization: Token <PAT>` or `Bearer <JWT>` after `login`)
   client.go           — core `Client` struct with doRequest/doGet/doPost/doPut/doDelete helpers, GetRaw/PutRaw/PostRaw, in-memory name→ID cache, IDToName reverse lookup
   *.go                — one file per API resource
 config/config.go      — YAML config loader
@@ -55,7 +56,7 @@ netbird apply -f <file.yaml>         # declarative config
 netbird generate <resource|all>      # YAML template
 ```
 
-Special verbs: `info`, `approve`, `block`, `unblock`, `invite`, `whoami`, `setup`, `events`, `bypass`, `unbypass`, `sync`, `validate`, `regenerate`, `msp`, `billing`.
+Special verbs: `login`, `logout`, `info`, `approve`, `block`, `unblock`, `invite`, `whoami`, `setup`, `events`, `bypass`, `unbypass`, `sync`, `validate`, `regenerate`, `msp`, `billing`.
 
 When adding a new resource, register it under the appropriate verb (`getCmd.AddCommand`, `createCmd.AddCommand`, etc.) in the resource's `init()`.
 
@@ -120,10 +121,11 @@ Each `get`/`edit`/`delete` command with a name parameter has `ValidArgsFunction:
 - `PostRaw(path, body)` — POST returning raw bytes
 - `IDToName(resource, id)` — reverse name lookup with lazy batch-fetch
 
-The URL is passed in at construction (`NewNetbirdClient(url, token)`). All API paths are relative (e.g., `/api/users`). Trailing `/` and `/api` are stripped from the URL.
+The URL is passed in at construction (`NewNetbirdClient(url, token)`, or `NewNetbirdClientWithAuth(url, auth)` where `auth` returns the Authorization header on every request and refreshes the OAuth session). All API paths are relative (e.g., `/api/users`). Trailing `/` and `/api` are stripped from the URL.
 
 ## Gotchas
 
+- OAuth (`internal/client/oauth.go`): browser flow with PKCE and device code flow, stdlib only. Defaults target the embedded IdP: issuer `<url>/oauth2`, public client `netbird-cli`, redirect `http://localhost:53000/` (other ports are refused). Sessions are in `~/.config/netbird-cli/credentials.json`, keyed by normalized API URL. Precedence: `NETBIRD_CLI_TOKEN`, session, config token
 - all user-facing error strings are in English
 - `types.go` under `internal/client/` is empty (superseded by per-resource files)
 - `utils/` directory exists but contains no files
