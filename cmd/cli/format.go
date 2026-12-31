@@ -3,11 +3,13 @@ package main
 import (
 	"encoding/json"
 	"fmt"
+	"io"
 	"os"
 	"reflect"
 	"sort"
 	"strings"
 
+	"github.com/rivo/uniseg"
 	"gopkg.in/yaml.v3"
 )
 
@@ -82,12 +84,12 @@ func printSliceTable(slice reflect.Value) {
 		return
 	}
 
-	var rows [][]string
 	var header []string
 	for _, f := range fields {
 		header = append(header, f.label)
 	}
 
+	rows := [][]string{header}
 	for i := 0; i < slice.Len(); i++ {
 		elem := slice.Index(i)
 		if elem.Kind() == reflect.Ptr {
@@ -100,33 +102,30 @@ func printSliceTable(slice reflect.Value) {
 		rows = append(rows, row)
 	}
 
-	colWidths := make([]int, len(header))
-	for i, h := range header {
-		colWidths[i] = len(h)
+	writeTable(os.Stdout, rows)
+}
+
+func tableWidth(cell string) int {
+	return uniseg.StringWidth(stripANSI(cell))
+}
+
+func writeTable(w io.Writer, rows [][]string) {
+	if len(rows) == 0 {
+		return
 	}
+	colWidths := make([]int, len(rows[0]))
 	for _, row := range rows {
 		for i, cell := range row {
-			if l := len(stripANSI(cell)); l > colWidths[i] {
-				colWidths[i] = l
-			}
+			colWidths[i] = max(colWidths[i], tableWidth(cell))
 		}
 	}
 
-	for i, h := range header {
-		fmt.Printf("%-*s  ", colWidths[i], h)
-	}
-	fmt.Println()
-
 	for _, row := range rows {
 		for i, cell := range row {
-			fmt.Print(cell)
-			pad := colWidths[i] - len(stripANSI(cell))
-			if pad > 0 {
-				fmt.Print(strings.Repeat(" ", pad))
-			}
-			fmt.Print("  ")
+			pad := colWidths[i] - tableWidth(cell)
+			fmt.Fprint(w, cell, strings.Repeat(" ", pad+2))
 		}
-		fmt.Println()
+		fmt.Fprintln(w)
 	}
 }
 
